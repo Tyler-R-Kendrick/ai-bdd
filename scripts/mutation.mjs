@@ -49,7 +49,17 @@ export function strykerEnv(target, fcRuns, env = process.env) {
  * environment), stopping at the first failing test. The vitest runner plugin is not used: its per-test filtering ran no tests at
  * all with this vitest version, so every mutant "survived" (a 0 % score that measured nothing).
  */
-export function buildConfig(name, target, { html = false, root = defaultRoot(import.meta.url), platform = process.platform } = {}) {
+/**
+ * How many mutants Stryker runs at once. Each slot is a TypeScript checker plus a `vitest run` process, so on a small CI runner the
+ * default of 4 can exhaust memory and get the job killed partway through. MUTATION_CONCURRENCY lowers it; anything that is not a
+ * positive whole number keeps the default.
+ */
+export function concurrencyFrom(env = process.env) {
+  const n = Number(env.MUTATION_CONCURRENCY);
+  return Number.isInteger(n) && n > 0 ? n : 4;
+}
+
+export function buildConfig(name, target, { html = false, root = defaultRoot(import.meta.url), platform = process.platform, env = process.env } = {}) {
   const vitest = shellQuote(binPath(root, 'vitest', platform), platform);
   return {
     plugins: ['@stryker-mutator/typescript-checker'],
@@ -63,7 +73,7 @@ export function buildConfig(name, target, { html = false, root = defaultRoot(imp
     htmlReporter: { fileName: `reports/mutation/${name}.html` },
     thresholds: { high: 90, low: 75, break: target.break },
     coverageAnalysis: 'off',
-    concurrency: 4,
+    concurrency: concurrencyFrom(env),
     timeoutMS: 60000,
     tempDirName: `.stryker-tmp/${name}`,
     ignorePatterns: ['.claude', '.git', 'scripts', 'docs', 'coverage', 'reports', '.stryker-tmp', '**/dist', '**/.work', 'tests/acceptance', 'tests/adversarial', 'tests/chaos', 'tests/live'],
