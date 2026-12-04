@@ -34,6 +34,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: mutation
         if: ${{ github.event.inputs.target == '' || github.event.inputs.target == matrix.target }}
+        # Two mutants at a time with a capped heap per Node process: at four, the TypeScript checkers and vitest processes ran the
+        # hosted runner out of memory and it was shut down mid-run (exit 143) on the larger targets (verify, sdk-markdown).
+        env:
+          MUTATION_CONCURRENCY: '2'
+          NODE_OPTIONS: --max-old-space-size=3072
         run: node scripts/mutation.mjs ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}

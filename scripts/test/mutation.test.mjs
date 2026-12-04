@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { binPath, buildConfig, loadTargets, main, scoreOf, shellQuote, strykerEnv } from '../mutation.mjs';
+import { binPath, buildConfig, concurrencyFrom, loadTargets, main, scoreOf, shellQuote, strykerEnv } from '../mutation.mjs';
 import { cleanup, makeRepo, write } from './fixture.mjs';
 
 const TARGETS = {
@@ -57,6 +57,12 @@ test('buildConfig names the report after the target and breaks below its thresho
     buildConfig('one', TARGETS.one, { root: '/r o', platform: 'win32' }).commandRunner.command,
     `"${path.join('/r o', 'node_modules', '.bin', 'vitest.cmd')}" run -c vitest.mutation.config.ts --bail 1 --reporter=dot`,
   );
+});
+
+test('buildConfig runs 4 mutants at once unless MUTATION_CONCURRENCY sets a positive whole number', () => {
+  assert.equal(buildConfig('one', TARGETS.one, { env: {} }).concurrency, 4);
+  assert.equal(buildConfig('one', TARGETS.one, { env: { MUTATION_CONCURRENCY: '2' } }).concurrency, 2);
+  for (const bad of ['', '0', '-1', '1.5', 'two']) assert.equal(concurrencyFrom({ MUTATION_CONCURRENCY: bad }), 4, bad);
 });
 
 test('strykerEnv hands every mutant run the target tests and the run count, on top of the inherited environment', () => {
