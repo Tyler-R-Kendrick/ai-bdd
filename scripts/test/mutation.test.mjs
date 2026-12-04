@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { binPath, buildConfig, concurrencyFrom, loadTargets, main, scoreOf, shellQuote, strykerEnv } from '../mutation.mjs';
+import { selectTargets } from '../mutation-matrix.mjs';
 import { cleanup, makeRepo, write } from './fixture.mjs';
 
 const TARGETS = {
@@ -170,9 +171,11 @@ test('main on Windows runs the stryker.cmd shim through the shell, quoted; and w
   }
 });
 
-test('the nightly workflow runs exactly the targets of the table', () => {
+test('the mutation matrix selects every nightly target or just the requested target', () => {
   const root = path.resolve(import.meta.dirname, '..', '..');
-  const text = fs.readFileSync(path.join(root, '.github', 'workflows', 'mutation.yml'), 'utf8');
-  const listed = /target: \[([^\]]+)\]/.exec(text)?.[1].split(',').map((t) => t.trim()).sort();
-  assert.deepEqual(listed, Object.keys(loadTargets(root)).sort());
+  const targets = loadTargets(root);
+  assert.deepEqual(selectTargets(targets).sort(), Object.keys(targets).sort());
+  for (const name of Object.keys(targets)) assert.deepEqual(selectTargets(targets, name), [name]);
+  assert.throws(() => selectTargets(targets, 'missing'), /Unknown mutation target/);
+  assert.throws(() => selectTargets(targets, '__proto__'), /Unknown mutation target/);
 });
