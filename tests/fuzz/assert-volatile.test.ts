@@ -92,9 +92,12 @@ describe('fuzz: findVolatile', () => {
       fc.property(fc.constantFrom(...TEMPLATES), fc.nat(), fc.constantFrom(' ', ' | ', '\n', ', ', '(', ') ', '"', ' - ', '\u00a0'), denseText, denseText, (tpl, pick, sep, before, after) => {
         const token = fc.sample(tpl.text, { seed: pick, numRuns: 1 })[0] as string;
         // the surrounding material is itself separated, so that tokens do not merge into neighbours
-        const text = `${before.replace(/[\w]$/, '')}${sep}${token}${sep}${after.replace(/^[\w]/, '')}`;
+        const head = `${before.replace(/[\w]$/, '')}${sep}`;
+        const text = `${head}${token}${sep}${after.replace(/^[\w]/, '')}`;
         const found = findVolatile(text);
-        const planted = text.indexOf(token);
+        // where the token was planted, not where its text first appears: the surrounding text can hold the same words glued to
+        // other word characters (no match there), which indexOf would find first
+        const planted = head.length;
         expect(found.some((m) => m.kind === tpl.kind && m.index <= planted + token.length && m.index + m.text.length >= planted), `${tpl.kind} ${JSON.stringify(token)} in ${JSON.stringify(text)}`).toBe(true);
       }),
       params(),
